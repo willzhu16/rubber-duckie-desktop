@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { animatedGlb } from '../fixtures/animated-glb';
 import { encodeWav } from '../../src/wav';
 
@@ -392,21 +392,34 @@ test('Talk reports device loss and permits a fresh microphone capture', async ({
   await expect(page.locator('#error')).toBeEmpty();
 });
 
-test('Talk endpoints synthetic speech, sends automatically, and listens again after playback', async ({ page }) => {
-  await page.evaluate(() => {
+async function startSyntheticTalk(page: Page) {
+  const speak = await page.evaluateHandle(() => {
     const captures: MediaStream[] = []; Object.assign(window, { captures });
+    let play: () => void;
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext(); const destination = context.createMediaStreamDestination();
-      const tone = context.createOscillator(); const gain = context.createGain(); gain.gain.value = .1;
-      tone.connect(gain); gain.connect(destination); await context.resume();
-      tone.start(); tone.stop(context.currentTime + .7);
+      await context.resume();
+      play = () => {
+        const tone = context.createOscillator(); const gain = context.createGain(); gain.gain.value = .1;
+        tone.connect(gain); gain.connect(destination);
+        tone.start(); tone.stop(context.currentTime + .7);
+      };
+      destination.stream.getTracks()[0].addEventListener('ended', () => { void context.close(); });
       captures.push(destination.stream);
       return destination.stream;
     };
+    return () => play();
   });
-  await page.locator('#duckie-toggle').click(); await page.locator('#talk').click();
+  await page.locator('#duckie-toggle').click();
+  // Listening appears before the worklet connects. The first preview proves audio is flowing.
+  await Promise.all([page.waitForRequest('**/api/transcriptions'), page.locator('#talk').click()]);
   await expect(page.locator('#status')).toContainText('Listening');
   await expect(page.locator('#conversation-panel')).toHaveAttribute('data-phase', 'listening');
+  await speak.evaluate((play) => play());
+}
+
+test('Talk endpoints synthetic speech, sends automatically, and listens again after playback', async ({ page }) => {
+  await startSyntheticTalk(page);
   await expect(page.locator('.message.user')).toContainText('A synthetic recorded thought.');
   await expect(page.locator('.message.assistant')).toContainText('What did you expect');
   await expect.poll(() => page.evaluate(() =>
@@ -423,17 +436,7 @@ test('Talk preserves an oversized transcript as a draft instead of dropping the 
   const transcript = 'A long recorded thought. '.repeat(400);
   await page.route('**/api/transcriptions', (route) => route.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ data: { text: transcript }, error: null, requestId: 'fixture' }) }));
-  await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const context = new AudioContext(); const destination = context.createMediaStreamDestination();
-      const tone = context.createOscillator(); const gain = context.createGain(); gain.gain.value = .1;
-      tone.connect(gain); gain.connect(destination); await context.resume();
-      tone.start(); tone.stop(context.currentTime + .7);
-      destination.stream.getTracks()[0].addEventListener('ended', () => { void context.close(); });
-      return destination.stream;
-    };
-  });
-  await page.locator('#duckie-toggle').click(); await page.locator('#talk').click();
+  await startSyntheticTalk(page);
   await expect(page.locator('#error')).toContainText('Long recording saved in your draft');
   await expect(page.locator('#input')).toHaveValue(transcript.trim());
   await expect(page.locator('#talk')).toHaveAttribute('aria-pressed', 'false');
