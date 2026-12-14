@@ -136,21 +136,30 @@ export function createMicrophone(dependencies: Dependencies = browser) {
         reject(disconnected()); return;
       }
       active.start();
+      const isRecording = () => current === generation && active.state === 'recording';
+      const finish = (reason: 'speech' | 'silence' | Error) => {
+        if (!isRecording()) return;
+        if (reason === 'speech') active.stop();
+        else reject(reason instanceof Error ? reason : new DOMException('No speech heard. Talk mode stopped.', 'NoSpeechError'));
+      };
+      const startFallback = () => {
+        if (!options.automatic || recordingMonitor || !isRecording()) return;
+        try {
+          recordingMonitor = (dependencies.monitor ?? monitorVoice)(acquired, finish);
+          releaseMonitor = recordingMonitor;
+        } catch (error) { reject(error); }
+      };
       if (options.partial && dependencies.preview) {
         recordingPreview = dependencies.preview(acquired, (wav) => {
-          if (current === generation && active.state === 'recording') options.partial?.(wav);
-        }, () => { if (current === generation) options.previewFailed?.(); });
+          if (isRecording()) options.partial?.(wav);
+        }, () => {
+          if (!isRecording()) return;
+          options.previewFailed?.();
+          startFallback();
+        }, options.automatic ? finish : undefined);
         releasePreview = recordingPreview;
-      }
+      } else startFallback();
       options.started?.();
-      if (options.automatic) {
-        recordingMonitor = (dependencies.monitor ?? monitorVoice)(acquired, (reason) => {
-          if (current !== generation) return;
-          if (reason === 'speech') { if (active.state === 'recording') active.stop(); }
-          else reject(reason instanceof Error ? reason : new DOMException('No speech heard. Talk mode stopped.', 'NoSpeechError'));
-        });
-        releaseMonitor = recordingMonitor;
-      }
       recordingTimer = setTimeout(() => { if (active.state === 'recording') active.stop(); }, MAX_RECORDING_SECONDS * 1000);
       timer = recordingTimer;
     }).catch((error) => { if (generation === current) cancel(); throw error; });

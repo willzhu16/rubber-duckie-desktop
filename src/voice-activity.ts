@@ -15,7 +15,28 @@ export function createVoiceActivity(started: number) {
   };
 }
 
-/** Analyses only the explicitly acquired microphone; never connects it to speakers. */
+/** Measure speech and pauses in the audio itself, even when several blocks arrive together. */
+export function createPcmVoiceActivity(sampleRate: number) {
+  const decide = createVoiceActivity(0);
+  const frameSize = Math.max(1, Math.round(sampleRate * .02));
+  let elapsed = 0;
+  let count = 0;
+  let energy = 0;
+  return (samples: Float32Array) => {
+    for (const sample of samples) {
+      energy += sample * sample;
+      if (++count < frameSize) continue;
+      elapsed += frameSize;
+      const result = decide(Math.sqrt(energy / frameSize), elapsed * 1000 / sampleRate);
+      count = 0;
+      energy = 0;
+      if (result !== 'listening') return result;
+    }
+    return 'listening';
+  };
+}
+
+/** Fallback for microphones without a working audio worklet. */
 export function monitorVoice(stream: MediaStream, finish: (reason: 'speech' | 'silence' | Error) => void) {
   const context = new AudioContext();
   const source = context.createMediaStreamSource(stream);

@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMicrophone } from '../src/microphone';
 
 function fixture(decode?: () => Promise<{ samples: Float32Array; sampleRate: number }>,
-  preview?: NonNullable<Parameters<typeof createMicrophone>[0]>['preview']) {
+  preview?: NonNullable<Parameters<typeof createMicrophone>[0]>['preview'],
+  monitor?: NonNullable<Parameters<typeof createMicrophone>[0]>['monitor']) {
   const records: { state: string; stops: number; onstop?: () => void; onerror?: () => void;
     ondataavailable?: (event: { data: Blob }) => void; start(): void; stop(): void }[] = [];
   let released = 0;
   const tracks: { readyState: string; onended: (() => void) | null; stop(): void }[] = [];
   const microphone = createMicrophone({
-    preview,
+    preview, monitor,
     acquire: async () => {
       const track = { readyState: 'live', onended: null,
         stop() { released += 1; this.readyState = 'ended'; } };
@@ -166,6 +167,46 @@ it('does not decode silent automatic recordings and releases the analysis graph'
   await vi.waitFor(() => expect(endpoint).toBeDefined()); endpoint('silence');
   await expect(pending).rejects.toMatchObject({ name: 'NoSpeechError' });
   expect(released).toBe(1); expect(stopped).toBe(1);
+});
+
+it('uses the preview for Talk and ignores delayed endpoints from a cancelled turn', async () => {
+  const endpoints: ((reason: 'speech' | 'silence') => void)[] = [];
+  const fallback = vi.fn(() => () => {});
+  const test = fixture(undefined, (_stream, _offer, _fail, endpoint) => {
+    endpoints.push(endpoint!);
+    return () => {};
+  }, fallback);
+  const options = { automatic: true, partial: vi.fn() };
+  const first = test.microphone.start(options);
+  const cancelled = expect(first).rejects.toMatchObject({ name: 'AbortError' });
+  await vi.waitFor(() => expect(endpoints).toHaveLength(1));
+  const next = test.microphone.start(options);
+  await cancelled;
+  await vi.waitFor(() => expect(endpoints).toHaveLength(2));
+  endpoints[0]('speech');
+  expect(test.records[1].state).toBe('recording');
+  endpoints[1]('speech');
+  expect(test.records[1].stops).toBe(1);
+  test.records[1].onstop?.();
+  await expect(next).resolves.toBeInstanceOf(ArrayBuffer);
+  expect(fallback).not.toHaveBeenCalled();
+});
+
+it('falls back to a single voice monitor if the worklet fails during Talk', async () => {
+  let fail!: () => void;
+  let finish!: (reason: 'speech' | 'silence' | Error) => void;
+  const release = vi.fn();
+  const monitor = vi.fn((_stream: MediaStream, endpoint: typeof finish) => { finish = endpoint; return release; });
+  const test = fixture(undefined, (_stream, _offer, failed) => { fail = failed!; return () => {}; }, monitor);
+  const pending = test.microphone.start({ automatic: true, partial: vi.fn() });
+  await vi.waitFor(() => expect(fail).toBeDefined());
+  expect(monitor).not.toHaveBeenCalled();
+  fail(); fail();
+  expect(monitor).toHaveBeenCalledOnce();
+  finish('speech');
+  test.records[0].onstop?.();
+  await expect(pending).resolves.toBeInstanceOf(ArrayBuffer);
+  expect(release).toHaveBeenCalledOnce();
 });
 
 it('reports an empty recording as no speech instead of sending a zero-length clip', async () => {
