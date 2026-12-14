@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Rubber Duckie Tauri",
+  "version": "0.1.0",
+  "identifier": "app.rubberduckie.companion",
+  "build": {
+    "beforeDevCommand": "npm run tauri:prepare",
+    "beforeBuildCommand": "npm run tauri:prepare",
+    "frontendDist": "../dist"
+  },
+  "app": { "windows": [], "security": { "capabilities": [] } },
+  "bundle": { "active": false, "resources": { "runtime/": "runtime/" } }
+}

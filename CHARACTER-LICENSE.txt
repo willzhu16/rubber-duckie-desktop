@@ -1,0 +1,13 @@
+Duckie character and artwork
+Copyright (c) 2026 Bill Zhu. All rights reserved.
+
+The MIT license for Rubber Duckie's source code excludes the Duckie character
+design, the 3D model (src/duckie/duckie-pebble-v3.glb), and the Duckie artwork
+in the app icons. This applies to the copies bundled in desktop builds as well.
+
+You may download, build, run, and test Rubber Duckie with Duckie included.
+Please obtain my permission before redistributing the character assets,
+publishing modified versions of them, or using Duckie in another project.
+
+The renderer, animation code, and character adapters are covered by the MIT
+license. You can use them with your own character.

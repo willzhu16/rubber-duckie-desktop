@@ -1,0 +1,53 @@
+{
+  "name": "rubber-duckie",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "postinstall": "node scripts/patch-picomatch.ts",
+    "dev": "node --env-file-if-exists=.env scripts/dev.ts",
+    "desktop": "npm run build && node scripts/desktop.ts",
+    "tauri:prepare": "npm run typecheck && vite build && node scripts/prepare-tauri.ts",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build --no-bundle",
+    "package:tauri": "npm run tauri:build && node scripts/package-tauri.ts",
+    "test:tauri-package": "playwright test --config playwright.tauri-package.config.ts",
+    "test:tauri": "tauri build --debug --no-bundle && playwright test --config playwright.tauri.config.ts",
+    "check:tauri": "npm run test:tauri && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked && npm run package:tauri && npm run test:tauri-package",
+    "test:desktop": "playwright test --config playwright.desktop.config.ts",
+    "package:desktop": "npm run build && node scripts/package-desktop.ts",
+    "test:package": "playwright test --config playwright.package.config.ts",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.desktop.json",
+    "build": "npm run typecheck && npm run build:native && vite build",
+    "build:native": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:rig": "vitest run --config vitest.rig.config.ts",
+    "test:browser": "playwright test",
+    "test:report": "playwright show-report",
+    "check:desktop": "npm run build && npm run test:coverage && npm run test:rig && npm run test:desktop && node scripts/package-desktop.ts && npm run test:package",
+    "check": "npm run check:desktop && npm run test:browser",
+    "eval:local": "node --env-file=.env scripts/evaluate-local.ts"
+  },
+  "overrides": {
+    "picomatch": "4.0.7"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^24.19.2",
+    "@types/three": "^0.186.0",
+    "@vitest/coverage-v8": "^5.1.0",
+    "electron": "^45.5.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  }
+}

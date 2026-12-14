@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Rubber Duckie</title>
+  </head>
+  <body>
+    <main class="companion" aria-label="Rubber Duckie companion">
+      <section id="conversation-panel" class="panel" aria-labelledby="panel-title" hidden>
+        <header><div class="identity">
+          <h1 id="panel-title"><span class="presence-dot" aria-hidden="true"></span>Duckie</h1>
+          <span id="setup" role="status">Getting ready…</span></div>
+          <div class="header-actions"><button id="clear" class="quiet" title="Start a new conversation">New</button>
+        <details class="preferences"><summary aria-label="Settings" title="Settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M4 7h16M4 17h16M9 4v6M15 14v6" stroke-linecap="round" /></svg></summary>
+          <div><label for="mode">Conversation mode <select id="mode"><option value="rubber-duck">Rubber duck</option>
+            <option value="debug">Debug together</option><option value="casual">Just chat</option></select></label>
+            <label><input id="voice" type="checkbox" checked> Speak replies · <span id="voice-label">Local voice</span></label>
+            <span id="engine-labels"></span>
+            <label>Character <select id="character-select"></select></label>
+            <label>Load GLB <input id="character-file" type="file" accept=".glb"></label>
+            <div id="animation-mapping" hidden></div>
+            <span id="character-status" role="status"></span>
+            <span>Hold Alt + Shift + R to record. Release to review.</span>
+            <label id="push-option" hidden><input id="push-enabled" type="checkbox"> Push to talk · Ctrl + Alt + Space</label>
+            <span id="push-help" role="status" hidden>Hold anywhere to record. Release to send. On until you quit.</span>
+            <button id="preview-voice" class="quiet" type="button">Hear her voice</button></div>
+        </details>
+            <button id="close-panel" class="quiet" aria-label="Minimize conversation" title="Minimize chat; replies keep playing">−</button>
+            <button id="quit-duckie" class="quiet" type="button" aria-label="Quit Duckie" title="Quit Duckie" hidden>×</button></div></header>
+        <div id="messages" role="log" aria-label="Conversation messages"></div>
+        <div id="live-transcript" class="live-transcript" hidden>
+          <span>HEARING YOU <small>Recent words · full recording kept until Finish</small></span>
+          <p id="live-transcript-text" role="status"></p>
+        </div>
+        <div id="error" role="alert"></div>
+        <button id="retry" class="quiet" type="button" hidden>Retry reply</button>
+        <div class="talk-bar">
+          <div class="talk-description"><span class="voice-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <span>Talk it through<small>I'll listen, then take a turn.</small></span></div>
+          <button id="talk" type="button" title="Talk hands-free; pauses send your words automatically"
+            aria-pressed="false">Talk</button>
+          <button id="cancel" type="button" class="quiet" hidden>Stop</button>
+        </div>
+        <form id="composer">
+          <label for="input" class="sr-only">Your message to Duckie</label>
+          <textarea id="input" maxlength="8000" rows="2" placeholder="Or type a thought…"></textarea>
+          <div class="compose-actions">
+            <button id="record" type="button" aria-keyshortcuts="Alt+Shift+R" title="Record up to five minutes, or hold Alt + Shift + R">Record</button>
+            <button id="attach" type="button" title="Add up to five minutes of audio (10 MB maximum)">Audio file</button>
+            <input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac" hidden />
+            <button id="send" type="submit" class="primary">Send ↗</button>
+          </div>
+        </form>
+        <p id="status" role="status">Microphone off · Only listening when you ask</p>
+      </section>
+      <button id="duckie-toggle" class="duckie-toggle" aria-controls="conversation-panel"
+        aria-expanded="false" aria-label="Talk to Duckie">
+        <span id="character"></span><span id="duckie-hint">Click to talk</span>
+      </button>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

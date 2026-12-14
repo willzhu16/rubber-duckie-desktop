@@ -1,0 +1,78 @@
+name: Verify companion
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-companion-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: tauri
+            os: windows-latest
+          - host: electron
+            os: windows-latest
+          - host: browser
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check Tauri and its portable build
+        if: matrix.host == 'tauri'
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'This job requires a disposable GitHub runner.' }
+          # Elevated WebView2 hosts ignore browser arguments from the test process environment.
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          $options = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=0 --use-angle=swiftshader'
+          $apps = @{
+            'rubber-duckie-tauri.exe' = "$options --use-fake-device-for-media-stream"
+            'Rubber Duckie.exe' = $options
+          }
+          if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+          $created = @()
+          try {
+            foreach ($name in $apps.Keys) {
+              New-ItemProperty -LiteralPath $key -Name $name -Value $apps[$name] -PropertyType String | Out-Null
+              $created += $name
+            }
+            npm run check:tauri
+            if ($LASTEXITCODE) { throw 'Tauri checks failed.' }
+          } finally {
+            foreach ($name in $created) { Remove-ItemProperty -LiteralPath $key -Name $name }
+          }
+      - name: Check shared code and Electron
+        if: matrix.host == 'electron'
+        run: npm run check:desktop
+      - name: Check the browser UI in Chromium
+        if: matrix.host == 'browser'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: companion-test-reports-${{ matrix.host }}
+          path: |
+            coverage/
+            playwright-report/
+            test-results/
+          retention-days: 7
