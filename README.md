@@ -1,8 +1,8 @@
 # Rubber Duckie
 
-Rubber Duckie is a little rubber duck who sits in the corner of your screen and helps you debug your code. You explain what you’re working on, what you expected to happen and what went horribly wrong. If, in the process of explaining all of this to a rubber duck, you figure out what the problem is, wonderful!
+Rubber Duckie is a cute little rubber duck who sits in the corner of your screen and helps you debug your code. Similar to that of the rubber duck debugging in Software Engineering, you explain what you’re working on, what you expected to happen and what went horribly wrong. If, in the process of explaining all of this to a rubber duck, you figure out what the problem is, wonderful!
 
-If you don’t, you can ask her what she thinks. She’s been quite helpful to me, even when I ramble.
+If you don’t, you can ask her what she thinks. She is quite the intelligent duck after all. 
 
 ## Where does she sit?
 
